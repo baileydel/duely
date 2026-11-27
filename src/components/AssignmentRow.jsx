@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { colorHex } from '../colors.js';
 import { formatShort, relativeLabel } from '../dates.js';
 import { formatHours } from '../hours.js';
+import CheckIcon from './CheckIcon.jsx';
 
 /** First line of the note, kept short, so pasted instructions don't swamp the list. */
 function shortNote(note) {
@@ -18,7 +19,7 @@ function workOnLabel(workOn, today, inToday) {
   return `work on ${workOn <= today ? 'today' : formatShort(workOn, today)}`;
 }
 
-export default function AssignmentRow({ item, today, onDone, focusMe, inToday = false }) {
+export default function AssignmentRow({ item, today, onCheck, onHide, focusMe, inToday = false }) {
   const workOn = workOnLabel(item.workOn, today, inToday);
   const buttonRef = useRef(null);
   const late = item.days < 0;
@@ -34,13 +35,16 @@ export default function AssignmentRow({ item, today, onDone, focusMe, inToday = 
       <button
         ref={buttonRef}
         type="button"
-        className="circle"
-        onClick={() => onDone(item)}
+        className={item.checked ? 'circle circle--checked' : 'circle'}
+        onClick={() => onCheck(item)}
         aria-label={`Mark "${item.name}" done`}
-        title="Mark done"
-      />
+        aria-pressed={!!item.checked}
+        title={item.checked ? 'Uncheck' : 'Mark done'}
+      >
+        {item.checked && <CheckIcon size={18} />}
+      </button>
 
-      <div>
+      <div className={item.checked ? 'row__body--checked' : undefined}>
         <h3>
           <Link to={`/guide/${item.id}`}>{item.name}</Link>
         </h3>
@@ -53,18 +57,26 @@ export default function AssignmentRow({ item, today, onDone, focusMe, inToday = 
               <span className="hours">about {formatHours(item.hours)}</span>
             </>
           )}
-          {workOn && <> · {workOn}</>}
+          {workOn && !item.checked && <> · {workOn}</>}
           {item.note && <> · {shortNote(item.note)}</>}
         </p>
       </div>
 
-      <div className="row__due">
-        <strong className={late ? 'late' : ''}>{relativeLabel(item.days)}</strong>
-        <p className="muted">
-          {late ? 'was ' : ''}
-          {formatShort(item.due, today)}
-        </p>
-      </div>
+      {item.checked ? (
+        <div className="row__due">
+          <button type="button" className="btn btn--hide" onClick={() => onHide(item)} aria-label={`Hide "${item.name}"`}>
+            Hide
+          </button>
+        </div>
+      ) : (
+        <div className="row__due">
+          <strong className={late ? 'late' : ''}>{relativeLabel(item.days)}</strong>
+          <p className="muted">
+            {late ? 'was ' : ''}
+            {formatShort(item.due, today)}
+          </p>
+        </div>
+      )}
     </li>
   );
 }

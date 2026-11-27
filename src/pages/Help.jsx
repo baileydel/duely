@@ -50,8 +50,12 @@ export default function Help() {
       <Section id="help-finishing" title="Finishing and undoing">
         <ul className="steps">
           <li>
-            The circle next to each row is <strong>Mark done</strong>. Click it and the row moves to Done, with a
-            note and an undo link.
+            The circle next to each row is <strong>Mark done</strong>. Click it and the row gets a green check but
+            stays where it is. Click it again to take the check off.
+          </li>
+          <li>
+            A checked row drops its dates and shows a green <strong>Hide</strong> button instead. Click it and the row
+            moves to Done.
           </li>
           <li>
             <strong>undo</strong> puts it back exactly where it was. Every row in Done keeps its own undo.

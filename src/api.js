@@ -1,73 +1,65 @@
-// Assignment storage. Uses localStorage for now
+// Assignment storage. Talks to the Flask + SQLite backend in server/app.py.
 
-const STORAGE_KEY = 'duely.assignments.v1';
-
-function read() {
+async function request(path, options = {}) {
+  let response;
   try {
-    const data = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
-    return Array.isArray(data) ? data : [];
-  } catch {
-    return [];
+    response = await fetch(`/api${path}`, {
+      ...options,
+      headers: { 'Content-Type': 'application/json', ...options.headers },
+    });
   }
-}
+  catch {
+    throw new Error('Can’t reach the duely server. Is it running?');
+  }
 
-function write(list) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-}
-
-function newId() {
-  // randomUUID only exists on https/localhost
-  if (crypto.randomUUID) return crypto.randomUUID();
-  return Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = new Error(body?.error || `The server answered ${response.status}.`);
+    error.status = response.status;
+    error.fields = body?.fields || {};
+    throw error;
+  }
+  return body;
 }
 
 export async function listAssignments() {
-  return read();
+  return request('/assignments');
 }
 
 export async function getAssignment(id) {
-  return read().find((a) => a.id === id) || null;
+  try {
+    return await request(`/assignments/${encodeURIComponent(id)}`);
+  }
+  catch (err) {
+    if (err.status === 404) {
+      return null;
+    }
+    throw err;
+  }
 }
 
 export async function addAssignment({ name, className, color, due, hours, workOn, note }) {
-  const item = {
-    id: newId(),
-    name: name.trim(),
-    className: className.trim(),
-    color,
-    due,
-    hours,
-    workOn,
-    note: note ? note.trim() : '',
-    done: false,
-    doneAt: null,
-    createdAt: Date.now(),
-  };
-  write([...read(), item]);
-  return item;
+  return request('/assignments', {
+    method: 'POST',
+    body: JSON.stringify({ name, className, color, due, hours, workOn, note }),
+  });
 }
 
 export async function setDone(id, done) {
-  const list = read();
-  const item = list.find((a) => a.id === id);
-  if (!item) return null;
+  return request(`/assignments/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ done }),
+  });
+}
 
-  item.done = done;
-  item.doneAt = done ? Date.now() : null;
-  write(list);
-  return item;
+/** A check mark on a row. Checked rows stay where they are until hidden. */
+export async function setChecked(id, checked) {
+  return request(`/assignments/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ checked }),
+  });
 }
 
 export async function knownClasses() {
-  const list = read().sort((a, b) => b.createdAt - a.createdAt);
-  const classes = new Map();
-  
-  for (const a of list) {
-    const key = a.className.toLowerCase();
-    
-    if (!classes.has(key)) {
-      classes.set(key, { name: a.className, color: a.color });
-    }
-  }
-  return [...classes.values()];
+  return request('/classes');
 }

@@ -7,12 +7,12 @@ import { formatHours } from '../hours.js';
  * passed without the assignment being done moves to today, so nothing is lost.
  * Past-due assignments are left out: they are already listed under Overdue.
  */
-export default function TodayList({ items, today, onDone }) {
+export default function TodayList({ items, today, onCheck, onHide }) {
   const planned = items
     .filter((a) => !a.done && a.workOn <= today && a.due >= today)
     .map((a) => ({ ...a, days: daysFromToday(a.due, today) }))
     .sort((a, b) => a.due.localeCompare(b.due) || a.createdAt - b.createdAt);
-  const totalHours = planned.reduce((sum, a) => sum + (a.hours ?? 0), 0);
+  const totalHours = planned.filter((a) => !a.checked).reduce((sum, a) => sum + (a.hours ?? 0), 0);
 
   return (
     <section className="section" aria-labelledby="today-heading">
@@ -25,7 +25,7 @@ export default function TodayList({ items, today, onDone }) {
 
       <ul className="list">
         {planned.map((a) => (
-          <AssignmentRow key={a.id} item={a} today={today} onDone={onDone} inToday />
+          <AssignmentRow key={a.id} item={a} today={today} onCheck={onCheck} onHide={onHide} inToday />
         ))}
       </ul>
     </section>

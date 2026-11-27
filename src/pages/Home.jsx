@@ -3,10 +3,9 @@ import { Link } from 'react-router-dom';
 import PageTitle from '../components/PageTitle.jsx';
 import AssignmentRow from '../components/AssignmentRow.jsx';
 import DoneList from '../components/DoneList.jsx';
-import UndoStrip from '../components/UndoStrip.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import TodayList from '../components/TodayList.jsx';
-import { listAssignments, setDone } from '../api.js';
+import { listAssignments, setChecked, setDone } from '../api.js';
 import { countWord, daysFromToday, formatLong, todayISO } from '../dates.js';
 
 const SHOW_DONE_KEY = 'duely.showDone';
@@ -17,12 +16,22 @@ const GROUPS = [
   { key: 'later', label: 'Later', test: (d) => d > 7 },
 ];
 
-function readShowDone() {
+/** A remembered show/hide choice. Defaults to shown. */
+function readShown(key) {
   try {
-    return localStorage.getItem(SHOW_DONE_KEY) !== 'false';
+    return localStorage.getItem(key) !== 'false';
   }
   catch {
     return true;
+  }
+}
+
+function saveShown(key, shown) {
+  try {
+    localStorage.setItem(key, String(shown));
+  }
+  catch {
+    /* preference just won't persist */
   }
 }
 
@@ -42,9 +51,8 @@ function subtitleFor(today, upcomingCount, total) {
 
 export default function Home() {
   const [items, setItems] = useState(null);
-  const [strip, setStrip] = useState(null);
   const [focusId, setFocusId] = useState(null);
-  const [showDone, setShowDone] = useState(readShowDone);
+  const [showDone, setShowDone] = useState(() => readShown(SHOW_DONE_KEY));
 
   const today = todayISO();
 
@@ -52,7 +60,7 @@ export default function Home() {
     listAssignments().then(setItems);
   }, []);
 
-  const { groups, done, upcomingCount } = useMemo(() => {
+  const { groups, done, upcoming, checkedCount } = useMemo(() => {
     const list = items ?? [];
     const upcoming = list
       .filter((a) => !a.done)
@@ -60,7 +68,8 @@ export default function Home() {
       .sort((a, b) => a.days - b.days || a.createdAt - b.createdAt);
 
     return {
-      upcomingCount: upcoming.length,
+      upcoming,
+      checkedCount: upcoming.filter((a) => a.checked).length,
       groups: GROUPS.map((g) => ({ ...g, items: upcoming.filter((a) => g.test(a.days)) })).filter(
         (g) => g.items.length > 0,
       ),
@@ -68,34 +77,27 @@ export default function Home() {
     };
   }, [items, today]);
 
-  async function handleDone(item) {
+  /** Toggles the green check. The row stays where it is until you hide it. */
+  async function handleCheck(item) {
+    await setChecked(item.id, !item.checked);
+    setItems(await listAssignments());
+  }
+
+  /** Takes a checked row off the list. It's kept under Done, where undo brings it back. */
+  async function handleHide(item) {
     await setDone(item.id, true);
     setItems(await listAssignments());
-    setFocusId(null);
-    setStrip({
-      id: item.id,
-      message: `Marked “${item.name}” done.`,
-      undoable: true,
-      undoLabel: `Undo, put "${item.name}" back in the list`,
-      focus: true,
-    });
   }
 
   async function handleUndo(id) {
     await setDone(id, false);
     setItems(await listAssignments());
-    setStrip((s) => (s?.id === id ? null : s));
     setFocusId(id);
   }
 
   function toggleDone() {
     setShowDone((open) => {
-      try {
-        localStorage.setItem(SHOW_DONE_KEY, String(!open));
-      }
-      catch {
-        /* preference just won't persist */
-      }
+      saveShown(SHOW_DONE_KEY, !open);
       return !open;
     });
   }
@@ -105,6 +107,7 @@ export default function Home() {
   }
 
   const isEmpty = items.length === 0;
+  const upcomingCount = upcoming.length;
 
   const renderGroup = (g) => (
     <section key={g.key} className={`group group--${g.key}`} aria-labelledby={`group-${g.key}`}>
@@ -113,7 +116,14 @@ export default function Home() {
       </h2>
       <ul className="list">
         {g.items.map((a) => (
-          <AssignmentRow key={a.id} item={a} today={today} onDone={handleDone} focusMe={a.id === focusId} />
+          <AssignmentRow
+            key={a.id}
+            item={a}
+            today={today}
+            onCheck={handleCheck}
+            onHide={handleHide}
+            focusMe={a.id === focusId}
+          />
         ))}
       </ul>
     </section>
@@ -124,7 +134,7 @@ export default function Home() {
       <div className="page-head spread">
         <div>
           <PageTitle docTitle="Due soon">Due soon</PageTitle>
-          <p className="subtitle">{subtitleFor(today, upcomingCount, items.length)}</p>
+          <p className="subtitle">{subtitleFor(today, upcomingCount - checkedCount, items.length)}</p>
         </div>
         {!isEmpty && (
           <Link to="/add" className="btn">
@@ -139,16 +149,13 @@ export default function Home() {
         <>
           {groups.filter((g) => g.key === 'overdue').map(renderGroup)}
 
-          {upcomingCount > 0 && (
-            <TodayList items={items} today={today} onDone={handleDone} />
-          )}
+          {upcomingCount > 0 && <TodayList items={upcoming} today={today} onCheck={handleCheck} onHide={handleHide} />}
 
           {groups.filter((g) => g.key !== 'overdue').map(renderGroup)}
 
           {upcomingCount === 0 && <p className="muted line">All caught up. New assignments will show up here.</p>}
 
           <DoneList items={done} open={showDone} onToggle={toggleDone} onUndo={handleUndo} />
-          <UndoStrip strip={strip} onUndo={() => strip && handleUndo(strip.id)} />
         </>
       )}
     </>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Field, { describedBy } from '../components/Field.jsx';
 import PageTitle from '../components/PageTitle.jsx';
-import WorkDayPicker, { checkWorkDay, defaultWorkDay } from '../components/WorkDayPicker.jsx';
+import WorkDayPicker, { checkWorkDay } from '../components/WorkDayPicker.jsx';
 import { addAssignment, knownClasses } from '../api.js';
 import { COLORS, DEFAULT_COLOR } from '../colors.js';
 import { todayISO } from '../dates.js';
@@ -24,7 +24,7 @@ const QUICK_HOURS = [0.5, 1, 2, 4];
 const HINTS = {
   due: 'Your browser’s date picker. Today is filled in.',
   hours: 'A rough guess is fine. It shows on the assignment and adds up under Today.',
-  workOn: 'Starts on the day before it’s due. On that day it shows up under Today.',
+  workOn: 'Starts on today. On the day you pick, it shows up under Today.',
   note: 'The note is shown on the assignment’s study guide, so the instructions are right next to your plan.',
 };
 
@@ -61,8 +61,8 @@ export default function AddAssignment() {
   const [errors, setErrors] = useState({});
   const [classes, setClasses] = useState([]);
   const [colorPicked, setColorPicked] = useState(false);
-  const [workOnPicked, setWorkOnPicked] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
   const fieldRefs = {
     name: useRef(null),
@@ -83,10 +83,6 @@ export default function AddAssignment() {
       if (field === 'className' && !colorPicked) {
         const known = classes.find((c) => c.name.toLowerCase() === value.trim().toLowerCase());
         if (known) next.color = known.color;
-      }
-      // Keep the work day on the day before it's due until the user picks one.
-      if (field === 'due' && value && !workOnPicked) {
-        next.workOn = defaultWorkDay(value, today);
       }
       return next;
     });
@@ -116,8 +112,18 @@ export default function AddAssignment() {
     }
 
     setSaving(true);
-    await addAssignment({ ...form, hours: readHours(form.hours).hours });
-    
+    setSaveError('');
+    try {
+      await addAssignment({ ...form, hours: readHours(form.hours).hours });
+    }
+    catch (err) {
+      // Field problems the server caught go next to their fields; anything else goes by the Save button.
+      setErrors(err.fields || {});
+      setSaveError(err.message);
+      setSaving(false);
+      return;
+    }
+
     navigate('/');
   }
 
@@ -232,10 +238,7 @@ export default function AddAssignment() {
             value={form.workOn}
             due={form.due || today}
             today={today}
-            onChange={(value) => {
-              setWorkOnPicked(true);
-              update('workOn', value);
-            }}
+            onChange={(value) => update('workOn', value)}
             invalid={Boolean(errors.workOn)}
             describedBy={bind('workOn')['aria-describedby']}
           />
@@ -259,6 +262,11 @@ export default function AddAssignment() {
             cancel, go back
           </Link>
         </div>
+        {saveError && (
+          <p className="error" role="alert">
+            Couldn’t save: {saveError}
+          </p>
+        )}
       </form>
     </>
   );

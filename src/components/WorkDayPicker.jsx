@@ -1,11 +1,5 @@
 import { addDays } from '../dates.js';
 
-/** The day before it's due, or today if that has already passed. */
-export function defaultWorkDay(due, today) {
-  const dayBefore = addDays(due, -1);
-  return dayBefore < today ? today : dayBefore;
-}
-
 /** Returns an error message for a planned day, or ''. */
 export function checkWorkDay(workOn, due, today) {
   if (!workOn) {
