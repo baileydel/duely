@@ -38,10 +38,10 @@ export async function getAssignment(id) {
   }
 }
 
-export async function addAssignment({ name, className, color, due, hours, workOn, note }) {
+export async function addAssignment({ name, className, color, due, hours, workOn, note, guide }) {
   return request('/assignments', {
     method: 'POST',
-    body: JSON.stringify({ name, className, color, due, hours, workOn, note }),
+    body: JSON.stringify({ name, className, color, due, hours, workOn, note, guide }),
   });
 }
 
@@ -62,4 +62,41 @@ export async function setChecked(id, checked) {
 
 export async function knownClasses() {
   return request('/classes');
+}
+
+export async function getQuote(tag) {
+  try {
+    return await request(`/quote?tag=${encodeURIComponent(tag)}`);
+  }
+  catch {
+    return null;
+  }
+}
+
+export async function exportAssignments(format) {
+  let response;
+  try {
+    response = await fetch(`/api/export?format=${encodeURIComponent(format)}`);
+  }
+  catch {
+    throw new Error('Can’t reach the duely server. Is it running?');
+  }
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.error || `The server answered ${response.status}.`);
+  }
+  return response.blob();
+}
+
+/** A study guide for an assignment that isn't saved yet. */
+export async function previewGuide({ name, className, due, note }) {
+  return request('/guide', {
+    method: 'POST',
+    body: JSON.stringify({ name, className, due, note }),
+  });
+}
+
+export async function createGuide(id) {
+  return request(`/assignments/${encodeURIComponent(id)}/guide`, { method: 'POST' });
 }

@@ -18,8 +18,8 @@ export default function Help() {
             <strong>Add</strong> up top.
           </li>
           <li>
-            Say what it is, which class, when it is due, and which day you’ll work on it. Tap Today, Tomorrow or Day
-            before it’s due, or pick any day up to the due date.
+            Say what it is, which class and when it is due. The chips fill in a class you’ve used before or a
+            common due date. The day you’ll work on it starts as the due date; change it to any day up to then.
           </li>
           <li>
             Press <strong>Save</strong>. You land back on Due soon with the new row in its place.
@@ -61,6 +61,10 @@ export default function Help() {
             <strong>undo</strong> puts it back exactly where it was. Every row in Done keeps its own undo.
           </li>
           <li>Done can be hidden with the link beside it.</li>
+          <li>
+            <strong>Save a copy</strong> at the bottom of Due soon downloads every assignment as a CSV file for
+            Excel or Sheets, or as JSON for a backup.
+          </li>
         </ul>
       </Section>
 
@@ -72,6 +76,7 @@ export default function Help() {
           </li>
           <li>Overdue rows say how many days late in red words, not just a color.</li>
           <li>The dot by a class is the color you picked for it. The class name is always there too.</li>
+          <li>The quote at the top of Due soon is picked to fit your list, and changes each visit.</li>
         </ul>
       </Section>
 
@@ -82,8 +87,20 @@ export default function Help() {
             estimate, and its note.
           </li>
           <li>
-            The assignment’s note is shown at the bottom. Long notes are folded; <strong>show all</strong> opens the
+            The assignment’s note is shown below that. Long notes are folded; <strong>show all</strong> opens the
             rest.
+          </li>
+          <li>
+            On the Add page, <strong>Build study guide</strong> has AI read what the assignment asks for, find
+            videos and materials to study, list the steps, and estimate how long it will take. The estimate fills in
+            the time box if you left it blank.
+          </li>
+          <li>
+            Skipped it? <strong>Create study guide</strong> on the assignment’s page does the same thing later.
+          </li>
+          <li>
+            The guide is saved with the assignment. Each link opens a search for that topic. AI can be wrong, so
+            check it against the instructions.
           </li>
         </ul>
       </Section>

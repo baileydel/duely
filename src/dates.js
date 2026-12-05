@@ -31,6 +31,12 @@ export function addDays(iso, days) {
   return toISO(date);
 }
 
+/** The first day after `iso` that falls on `weekday` (0 is Sunday). */
+export function nextWeekday(iso, weekday) {
+  const ahead = (weekday - toLocalDate(iso).getDay() + 7) % 7 || 7;
+  return addDays(iso, ahead);
+}
+
 /** Whole days from `today` to `iso`. Negative means the date has passed. */
 export function daysFromToday(iso, today = todayISO()) {
   const a = parse(iso);

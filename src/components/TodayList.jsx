@@ -10,8 +10,7 @@ import { formatHours } from '../hours.js';
 export default function TodayList({ items, today, onCheck, onHide }) {
   const planned = items
     .filter((a) => !a.done && a.workOn <= today && a.due >= today)
-    .map((a) => ({ ...a, days: daysFromToday(a.due, today) }))
-    .sort((a, b) => a.due.localeCompare(b.due) || a.createdAt - b.createdAt);
+    .map((a) => ({ ...a, days: daysFromToday(a.due, today) }));
   const totalHours = planned.filter((a) => !a.checked).reduce((sum, a) => sum + (a.hours ?? 0), 0);
 
   return (

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Field, { describedBy } from '../components/Field.jsx';
+import GuideView from '../components/GuideView.jsx';
 import PageTitle from '../components/PageTitle.jsx';
 import WorkDayPicker, { checkWorkDay } from '../components/WorkDayPicker.jsx';
-import { addAssignment, knownClasses } from '../api.js';
-import { COLORS, DEFAULT_COLOR } from '../colors.js';
-import { todayISO } from '../dates.js';
+import { addAssignment, knownClasses, previewGuide } from '../api.js';
+import { COLORS, DEFAULT_COLOR, colorHex } from '../colors.js';
+import { addDays, nextWeekday, todayISO } from '../dates.js';
 import { formatHours, readHours } from '../hours.js';
 import { useBackLink } from '../navigation.js';
 
@@ -21,10 +22,16 @@ const MESSAGES = {
 // quick buttons next to the hours box (IH#7)
 const QUICK_HOURS = [0.5, 1, 2, 4];
 
+/** Common due dates: tomorrow, the coming Monday and a week from today. */
+function duePicks(today) {
+  return [
+    { label: 'Tomorrow', date: addDays(today, 1) },
+    { label: 'Monday', date: nextWeekday(today, 1) },
+    { label: 'Next week', date: addDays(today, 7) },
+  ].filter((p, i, all) => all.findIndex((q) => q.date === p.date) === i);
+}
+
 const HINTS = {
-  due: 'Your browser’s date picker. Today is filled in.',
-  hours: 'A rough guess is fine. It shows on the assignment and adds up under Today.',
-  workOn: 'Starts on today. On the day you pick, it shows up under Today.',
   note: 'The note is shown on the assignment’s study guide, so the instructions are right next to your plan.',
 };
 
@@ -61,8 +68,12 @@ export default function AddAssignment() {
   const [errors, setErrors] = useState({});
   const [classes, setClasses] = useState([]);
   const [colorPicked, setColorPicked] = useState(false);
+  const [workDayPicked, setWorkDayPicked] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const [guide, setGuide] = useState(null);
+  const [building, setBuilding] = useState(false);
+  const [guideError, setGuideError] = useState('');
 
   const fieldRefs = {
     name: useRef(null),
@@ -84,6 +95,10 @@ export default function AddAssignment() {
         const known = classes.find((c) => c.name.toLowerCase() === value.trim().toLowerCase());
         if (known) next.color = known.color;
       }
+      // The work day follows the due date until the user picks one.
+      if (field === 'due' && !workDayPicked && value >= today) {
+        next.workOn = value;
+      }
       return next;
     });
 
@@ -95,6 +110,28 @@ export default function AddAssignment() {
         return copy;
       });
     }
+  }
+
+  /** Has AI write the study guide from what's typed so far. A blank time estimate is filled in from it. */
+  async function handleBuildGuide() {
+    if (!form.note.trim()) {
+      setGuideError('Say what it asks for above first, so there is something to build it from.');
+      return;
+    }
+
+    setBuilding(true);
+    setGuideError('');
+    try {
+      const built = await previewGuide(form);
+      setGuide(built);
+      if (!form.hours && built.estimatedHours) {
+        update('hours', String(built.estimatedHours));
+      }
+    }
+    catch (err) {
+      setGuideError(err.message);
+    }
+    setBuilding(false);
   }
 
   async function handleSubmit(event) {
@@ -114,7 +151,7 @@ export default function AddAssignment() {
     setSaving(true);
     setSaveError('');
     try {
-      await addAssignment({ ...form, hours: readHours(form.hours).hours });
+      await addAssignment({ ...form, hours: readHours(form.hours).hours, guide });
     }
     catch (err) {
       // Field problems the server caught go next to their fields; anything else goes by the Save button.
@@ -143,11 +180,9 @@ export default function AddAssignment() {
         <div>
           <PageTitle docTitle="New assignment">New assignment</PageTitle>
           <p className="subtitle">
-            Four quick questions, plus an optional time estimate and note. About a minute. The ones with * are
-            required.
-          </p>
-          <p className="muted">
-            Pick the day you’ll work on it, and on that day it shows up under Today.
+            Four quick questions, plus an optional time estimate and note. About a minute.
+            <br />
+            The ones with * are required.
           </p>
         </div>
       </div>
@@ -199,13 +234,45 @@ export default function AddAssignment() {
               <option key={c.name} value={c.name} />
             ))}
           </datalist>
+          {classes.length > 0 && (
+            <div className="inline">
+              {classes.slice(0, 6).map((c) => (
+                <button
+                  key={c.name}
+                  type="button"
+                  className="btn chip"
+                  aria-pressed={form.className.trim().toLowerCase() === c.name.toLowerCase()}
+                  onClick={() => {
+                    update('className', c.name);
+                    update('color', c.color);
+                  }}
+                >
+                  <span className="dot" style={{ background: colorHex(c.color) }} aria-hidden="true" />
+                  {c.name}
+                </button>
+              ))}
+            </div>
+          )}
         </Field>
 
-        <Field id="due" label="When is it due?" required error={errors.due} hint={HINTS.due}>
-          <input className="input input--short" type="date" {...bind('due')} />
+        <Field id="due" label="When is it due?" required error={errors.due}>
+          <div className="inline">
+            <input className="input input--short" type="date" {...bind('due')} />
+            {duePicks(today).map((p) => (
+              <button
+                key={p.date}
+                type="button"
+                className="btn chip"
+                aria-pressed={form.due === p.date}
+                onClick={() => update('due', p.date)}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
         </Field>
 
-        <Field id="hours" label="About how long will it take?" error={errors.hours} hint={HINTS.hours}>
+        <Field id="hours" label="About how long will it take?" error={errors.hours}>
           <div className="inline">
             <input
               className="input input--hours"
@@ -231,14 +298,17 @@ export default function AddAssignment() {
           </div>
         </Field>
 
-        <Field id="workOn" label="When will you work on it?" required error={errors.workOn} hint={HINTS.workOn}>
+        <Field id="workOn" label="When will you work on it?" required error={errors.workOn}>
           <WorkDayPicker
             id="workOn"
             inputRef={fieldRefs.workOn}
             value={form.workOn}
             due={form.due || today}
             today={today}
-            onChange={(value) => update('workOn', value)}
+            onChange={(value) => {
+              setWorkDayPicked(true);
+              update('workOn', value);
+            }}
             invalid={Boolean(errors.workOn)}
             describedBy={bind('workOn')['aria-describedby']}
           />
@@ -249,10 +319,36 @@ export default function AddAssignment() {
             className="input"
             rows={4}
             maxLength={20000}
-            placeholder="Paste the instructions from Canvas, or jot a note"
+            placeholder="Paste the assignment instructions, or describe areas to study."
             {...bind('note')}
           />
         </Field>
+
+        <div className="field">
+          <span className="label">
+            Study guide <span className="muted">optional</span>
+          </span>
+          <p className="lead">
+            AI reads what you wrote above, finds videos and materials to study, and estimates how long it will take.
+          </p>
+          <div className="inline">
+            <button type="button" className="btn" onClick={handleBuildGuide} disabled={building}>
+              {building ? 'Finding materials…' : guide ? 'Build it again' : 'Build study guide'}
+            </button>
+            {guide?.estimatedHours && Number(form.hours) !== guide.estimatedHours && (
+              <button type="button" className="btn chip" onClick={() => update('hours', String(guide.estimatedHours))}>
+                Use AI’s {formatHours(guide.estimatedHours)} as the time estimate
+              </button>
+            )}
+          </div>
+          {guideError && <p className="error">Couldn’t build it: {guideError}</p>}
+          {guide && (
+            <div aria-live="polite">
+              <GuideView guide={guide} />
+              <p className="hint">Saved with the assignment.</p>
+            </div>
+          )}
+        </div>
 
         <div className="inline">
           <button type="submit" className="btn btn--solid" disabled={saving}>

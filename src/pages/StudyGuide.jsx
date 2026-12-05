@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import PageTitle from '../components/PageTitle.jsx';
 import Section from '../components/Section.jsx';
-import { getAssignment } from '../api.js';
+import GuideView from '../components/GuideView.jsx';
+import { createGuide, getAssignment } from '../api.js';
 import { colorHex } from '../colors.js';
 import { daysFromToday, formatShort, relativeLabel, todayISO } from '../dates.js';
 import { formatHours } from '../hours.js';
@@ -10,6 +11,7 @@ import { useBackLink } from '../navigation.js';
 
 // Notes longer than this are folded behind "show all" (IH#3).
 const LONG_NOTE = 400;
+
 
 /** "due in 2 days, Wed, Nov 11", or "2 days late, Sat, Nov 7" with the lateness in bold red */
 function dueLabelFor(item, today) {
@@ -77,6 +79,54 @@ function NoteSection({ note }) {
   );
 }
 
+function GuideSection({ item, onChange }) {
+  const [writing, setWriting] = useState(false);
+  const [error, setError] = useState('');
+
+  async function handleCreate() {
+    setWriting(true);
+    setError('');
+    try {
+      onChange(await createGuide(item.id));
+    }
+    catch (err) {
+      setError(err.message);
+    }
+    setWriting(false);
+  }
+
+  let body;
+  if (item.guide) {
+    body = (
+      <>
+        <GuideView guide={item.guide} />
+        <p className="hint">
+          Each link opens a search for that topic. Anything AI wrote can be wrong, so check it against the
+          instructions.
+        </p>
+      </>
+    );
+  }
+  else {
+    body = (
+      <>
+        <p>AI can read the details above, find videos and materials to study, and estimate how long it will take.</p>
+        <button type="button" className="btn" onClick={handleCreate} disabled={writing}>
+          {writing ? 'Finding materials…' : 'Create study guide'}
+        </button>
+        {writing && <p className="hint">This takes about 10 seconds.</p>}
+        {error && <p className="error">Couldn’t create it: {error}</p>}
+      </>
+    );
+  }
+
+  return (
+    <Section id="guide-ai" title="Study guide">
+      <div aria-live="polite">{body}</div>
+    </Section>
+  );
+}
+
 export default function StudyGuide() {
   const { id } = useParams();
   const onBack = useBackLink();
@@ -127,6 +177,8 @@ export default function StudyGuide() {
       {!item.done && <PlanSection item={item} today={today} />}
 
       {item.note && <NoteSection note={item.note} />}
+
+      {(item.note || item.guide) && <GuideSection item={item} onChange={setItem} />}
 
       {bottomBackLink}
     </>

@@ -4,9 +4,11 @@ import PageTitle from '../components/PageTitle.jsx';
 import AssignmentRow from '../components/AssignmentRow.jsx';
 import DoneList from '../components/DoneList.jsx';
 import EmptyState from '../components/EmptyState.jsx';
+import ExportLinks from '../components/ExportLinks.jsx';
+import Quote from '../components/Quote.jsx';
 import TodayList from '../components/TodayList.jsx';
 import { listAssignments, setChecked, setDone } from '../api.js';
-import { countWord, daysFromToday, formatLong, todayISO } from '../dates.js';
+import { daysFromToday, todayISO } from '../dates.js';
 
 const SHOW_DONE_KEY = 'duely.showDone';
 
@@ -35,18 +37,22 @@ function saveShown(key, shown) {
   }
 }
 
-function subtitleFor(today, upcomingCount, total) {
-  const date = formatLong(today);
-  if (total === 0) {
-    return `${date}. Nothing added yet.`;
+/** The kind of quote that fits what's on the list right now. */
+function quoteTag(list, today) {
+  const left = list.filter((a) => !a.done && !a.checked);
+  if (list.length === 0) {
+    return 'planning';
   }
-  if (upcomingCount === 0) {
-    return `${date}. Nothing left. Everything is done.`;
+  if (left.length === 0) {
+    return 'rest';
   }
-  if (upcomingCount === 1) {
-    return `${date}. One thing left.`;
+  if (left.some((a) => a.due < today)) {
+    return 'perseverance';
   }
-  return `${date}. ${countWord(upcomingCount)} things left, soonest first.`;
+  if (left.some((a) => a.workOn <= today)) {
+    return 'focus';
+  }
+  return 'motivation';
 }
 
 export default function Home() {
@@ -60,19 +66,18 @@ export default function Home() {
     listAssignments().then(setItems);
   }, []);
 
-  const { groups, done, upcoming, checkedCount } = useMemo(() => {
+  const { groups, done, upcoming } = useMemo(() => {
+    // The server sends the list soonest first, so the order is kept as it is.
     const list = items ?? [];
-    const upcoming = list
-      .filter((a) => !a.done)
-      .map((a) => ({ ...a, days: daysFromToday(a.due, today) }))
-      .sort((a, b) => a.days - b.days || a.createdAt - b.createdAt);
+    const upcoming = list.filter((a) => !a.done).map((a) => ({ ...a, days: daysFromToday(a.due, today) }));
 
     return {
       upcoming,
-      checkedCount: upcoming.filter((a) => a.checked).length,
-      groups: GROUPS.map((g) => ({ ...g, items: upcoming.filter((a) => g.test(a.days)) })).filter(
-        (g) => g.items.length > 0,
-      ),
+      // Anything listed under Today is left out of the groups below it.
+      groups: GROUPS.map((g) => ({
+        ...g,
+        items: upcoming.filter((a) => g.test(a.days) && !(a.workOn <= today && a.due >= today)),
+      })).filter((g) => g.items.length > 0),
       done: list.filter((a) => a.done).sort((a, b) => b.doneAt - a.doneAt),
     };
   }, [items, today]);
@@ -134,7 +139,6 @@ export default function Home() {
       <div className="page-head spread">
         <div>
           <PageTitle docTitle="Due soon">Due soon</PageTitle>
-          <p className="subtitle">{subtitleFor(today, upcomingCount - checkedCount, items.length)}</p>
         </div>
         {!isEmpty && (
           <Link to="/add" className="btn">
@@ -142,6 +146,8 @@ export default function Home() {
           </Link>
         )}
       </div>
+
+      <Quote tag={quoteTag(items, today)} />
 
       {isEmpty ? (
         <EmptyState />
@@ -156,6 +162,8 @@ export default function Home() {
           {upcomingCount === 0 && <p className="muted line">All caught up. New assignments will show up here.</p>}
 
           <DoneList items={done} open={showDone} onToggle={toggleDone} onUndo={handleUndo} />
+
+          <ExportLinks />
         </>
       )}
     </>

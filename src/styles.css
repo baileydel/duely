@@ -32,6 +32,7 @@ details[open] summary { display: none; }
 .spread { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
 .inline { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
 .hint { margin: 10px 0 0; color: var(--muted); font-size: 0.9375rem; }
+.lead { margin: 8px 0 0; color: var(--muted); font-size: 1.1875rem; }
 .error { margin: 10px 0 0; color: var(--late); }
 
 .visually-hidden {
@@ -66,13 +67,20 @@ details[open] summary { display: none; }
   background: url('./assets/squiggle.svg') left bottom / 100% 12px no-repeat;
 }
 
-.page-head { align-items: flex-end; margin: 36px 0 44px; }
+.page-head { align-items: center; margin: 36px 0 44px; }
 .page-title { margin: 0; font: 700 3.75rem/1.1 var(--serif); }
 .page-title--small { font-size: 2.5rem; }
 .page-title span { display: inline-block; padding-bottom: 12px; background-size: 92% 12px; }
 .subtitle { margin: 14px 0 0; color: var(--muted); font-size: 1.1875rem; }
 .back-link { display: inline-block; margin-top: 28px; }
 .back-link + .page-head { margin-top: 12px; }
+
+.quote { max-width: 42em; margin: -16px 0 48px; }
+.quote blockquote { margin: 0; font: italic 1.375rem/1.45 var(--serif); }
+.quote figcaption { margin-top: 6px; font-size: 0.9375rem; letter-spacing: 0.02em; }
+
+.export { margin-top: 40px; }
+.export p { margin: 0; }
 
 .btn {
   padding: 12px 24px;
@@ -86,7 +94,6 @@ details[open] summary { display: none; }
 
 .btn--solid, .chip[aria-pressed='true'] { background: var(--ink); color: #fff; }
 
-/* The one action left on a checked row, so it's hard to miss. */
 .btn--hide {
   padding: 10px 28px;
   border-color: var(--done);
@@ -153,13 +160,11 @@ details[open] summary { display: none; }
   background: var(--done);
 }
 
-/* A checked row stays in place, a little quieter, until its "hide" link takes it off the list. */
 .row__body--checked h3 { text-decoration: line-through; text-decoration-color: var(--done); opacity: 0.7; }
 
 .dot { display: inline-block; width: 12px; height: 12px; margin-right: 8px; border-radius: 50%; }
 .tag { margin-left: 14px; color: var(--muted); white-space: nowrap; }
 
-/* Highlight behind the time estimate, in the same gold as the squiggle. */
 .hours {
   padding: 1px 6px;
   border-radius: 4px;
@@ -226,3 +231,21 @@ textarea.input { height: 112px; resize: none; }
 .swatch input:checked + span { box-shadow: 0 0 0 2.5px var(--ink); }
 
 .note { white-space: pre-line; }
+
+.guide h3 { margin-top: 26px; }
+.guide p, .guide ul, .guide ol { margin: 8px 0; }
+.guide ol { padding-left: 1.4em; }
+.guide li { margin-bottom: 8px; }
+.materials { padding: 0; list-style: none; }
+
+.kind {
+  display: inline-block;
+  min-width: 5.2em;
+  margin-right: 10px;
+  color: var(--week);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+

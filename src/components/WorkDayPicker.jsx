@@ -1,5 +1,3 @@
-import { addDays } from '../dates.js';
-
 /** Returns an error message for a planned day, or ''. */
 export function checkWorkDay(workOn, due, today) {
   if (!workOn) {
@@ -15,37 +13,18 @@ export function checkWorkDay(workOn, due, today) {
 }
 
 export default function WorkDayPicker({ id, value, due, today, onChange, inputRef, invalid, describedBy }) {
-  const picks = [
-    { label: 'Today', date: today },
-    { label: 'Tomorrow', date: addDays(today, 1) },
-    { label: 'Day before it’s due', date: addDays(due, -1) },
-  ].filter((p, i, all) => p.date >= today && p.date <= due && all.findIndex((q) => q.date === p.date) === i);
-
   return (
-    <div className="inline">
-      <input
-        ref={inputRef}
-        id={id}
-        className="input input--short"
-        type="date"
-        min={today}
-        max={due}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        aria-invalid={invalid}
-        aria-describedby={describedBy}
-      />
-      {picks.map((p) => (
-        <button
-          key={p.date}
-          type="button"
-          className="btn chip"
-          aria-pressed={value === p.date}
-          onClick={() => onChange(p.date)}
-        >
-          {p.label}
-        </button>
-      ))}
-    </div>
+    <input
+      ref={inputRef}
+      id={id}
+      className="input input--short"
+      type="date"
+      min={today}
+      max={due}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      aria-invalid={invalid}
+      aria-describedby={describedBy}
+    />
   );
 }
